@@ -136,8 +136,16 @@ func (s *sdsservice) generate(resourceNames []string) (*discovery.DiscoveryRespo
 			// Instead, we rely on the client to retry (with backoff) on failures.
 			return nil, fmt.Errorf("failed to generate secret for %v: %v", resourceName, err)
 		}
-
-		res := protoconv.MessageToAny(toEnvoySecret(secret, s.rootCaPath, s.pkpConf))
+		var usage tls.TlsCertificate_CertificateUsage
+		switch resourceName {
+		case security.WorkloadKeyCertResourceName: // "default"
+			usage = tls.TlsCertificate_SIGN
+		case "default2":
+			usage = tls.TlsCertificate_ENCRYPT
+		default:
+			usage = tls.TlsCertificate_DEFAULT
+		} 
+		res := protoconv.MessageToAny(toEnvoySecret(secret, s.rootCaPath, s.pkpConf, usage))
 		resources = append(resources, &discovery.Resource{
 			Name:     resourceName,
 			Resource: res,
@@ -290,7 +298,7 @@ func (s *sdsservice) Close() {
 }
 
 // toEnvoySecret converts a security.SecretItem to an Envoy tls.Secret
-func toEnvoySecret(s *security.SecretItem, caRootPath string, pkpConf *mesh.PrivateKeyProvider) *tls.Secret {
+func toEnvoySecret(s *security.SecretItem, caRootPath string, pkpConf *mesh.PrivateKeyProvider, usage tls.TlsCertificate_CertificateUsage) *tls.Secret {  
 	secret := &tls.Secret{
 		Name: s.ResourceName,
 	}
@@ -337,6 +345,7 @@ func toEnvoySecret(s *security.SecretItem, caRootPath string, pkpConf *mesh.Priv
 						},
 						Fallback: crypto.GetFallback().GetValue(),
 					},
+					CertificateUsage: usage,
 				},
 			}
 		case *mesh.PrivateKeyProvider_Qat:
@@ -363,6 +372,7 @@ func toEnvoySecret(s *security.SecretItem, caRootPath string, pkpConf *mesh.Priv
 						},
 						Fallback: qatConf.GetFallback().GetValue(),
 					},
+					CertificateUsage: usage,
 				},
 			}
 		default:
@@ -378,6 +388,7 @@ func toEnvoySecret(s *security.SecretItem, caRootPath string, pkpConf *mesh.Priv
 							InlineBytes: s.PrivateKey,
 						},
 					},
+					CertificateUsage: usage,
 				},
 			}
 		}

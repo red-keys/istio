@@ -23,6 +23,10 @@ ARG SIDECAR=envoy
 # Copy Envoy bootstrap templates used by pilot-agent
 COPY envoy_bootstrap.json /var/lib/istio/envoy/envoy_bootstrap_tmpl.json
 
+# Install openssl(tongsuo)
+COPY tongsuo/ /usr/local/tongsuo/
+ENV LD_LIBRARY_PATH=/usr/local/tongsuo/lib64:${LD_LIBRARY_PATH}
+
 # Install Envoy.
 ARG TARGETARCH
 COPY ${TARGETARCH:-amd64}/${SIDECAR} /usr/local/bin/${SIDECAR}
